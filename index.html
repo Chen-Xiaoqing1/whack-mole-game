@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>抓捕捣蛋蛋仔</title>
+  <style>
+    /* ============================================================
+       全部样式（base.css + style.css 合并内联）
+       ============================================================ */
+
+    /* --- CSS Reset & 基础变量 --- */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --color-primary: #FF6B9D;
+      --color-primary-dark: #E8557E;
+      --color-accent: #FFD700;
+      --color-bg: #FFF5E6;
+      --color-bg-dark: #FFE0C0;
+      --color-text: #4A3728;
+      --color-text-light: #8B7355;
+      --color-success: #4ECDC4;
+      --color-danger: #FF4757;
+      --color-white: #FFFFFF;
+      --color-shadow: rgba(255, 107, 157, 0.3);
+      --radius-sm: 8px;
+      --radius-md: 16px;
+      --radius-lg: 24px;
+      --radius-round: 50%;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --font-xs: 12px;
+      --font-sm: 14px;
+      --font-md: 16px;
+      --font-lg: 20px;
+      --font-xl: 28px;
+      --font-title: 22px;
+    }
+
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+      -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+      background: #2C1810; user-select: none; -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+
+    /* --- 9:16 竖屏游戏容器 --- */
+    .game-container {
+      position: relative; width: 100%; max-width: 450px; height: 100vh; height: 100dvh;
+      margin: 0 auto; overflow: hidden; display: flex; flex-direction: column;
+      background: linear-gradient(180deg, #FFF5E6 0%, #FFE8D6 30%, #FFD4C0 100%);
+      box-shadow: 0 0 40px rgba(255, 107, 157, 0.2);
+    }
+
+    /* --- 横屏提示（仅移动端+横屏触发，桌面端不显示） --- */
+    .rotate-hint {
+      display: none;
+    }
+    @media (orientation: landscape) and (hover: none) and (pointer: coarse) {
+      .rotate-hint {
+        display: flex; position: fixed; inset: 0; background: rgba(0,0,0,0.9);
+        z-index: 9999; flex-direction: column; align-items: center; justify-content: center;
+        color: #fff; font-size: 18px; text-align: center; gap: 16px;
+      }
+      .rotate-hint .rotate-icon { font-size: 60px; animation: rotateHint 1.5s ease-in-out infinite; }
+    }
+    @keyframes rotateHint {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(90deg); }
+    }
+
+    /* --- 游戏内容区布局 --- */
+    .game-header {
+      flex-shrink: 0; padding: 12px 16px; padding-top: calc(12px + var(--safe-top));
+      background: linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.7) 100%);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border-bottom: 2px solid #FFE0D0; z-index: 10;
+    }
+    .game-area {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: 8px; overflow: hidden; touch-action: manipulation;
+    }
+    .game-footer {
+      flex-shrink: 0; padding: 16px; padding-bottom: calc(16px + var(--safe-bottom));
+      display: flex; justify-content: center; gap: 12px;
+    }
+
+    /* --- 通用按钮 --- */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 14px 40px; border: none; border-radius: 50px;
+      font-size: var(--font-lg); font-weight: 700; cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s; touch-action: manipulation; letter-spacing: 1px;
+    }
+    .btn:active { transform: scale(0.95); }
+    .btn-primary {
+      background: linear-gradient(135deg, #FF6B9D, #FF8E53); color: #fff;
+      box-shadow: 0 6px 20px rgba(255, 107, 157, 0.4);
+      animation: btnPulse 2s ease-in-out infinite;
+    }
+    .btn-primary:active { box-shadow: 0 3px 10px rgba(255, 107, 157, 0.3); }
+    @keyframes btnPulse {
+      0%, 100% { box-shadow: 0 6px 20px rgba(255, 107, 157, 0.4); }
+      50% { box-shadow: 0 8px 30px rgba(255, 107, 157, 0.6); }
+    }
+    .btn-secondary {
+      background: #fff; color: var(--color-primary);
+      border: 2px solid var(--color-primary); box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+    }
+
+    /* --- 通用弹窗 --- */
+    .modal-overlay {
+      position: absolute; inset: 0; background: rgba(0,0,0,0.55);
+      display: flex; align-items: center; justify-content: center; z-index: 100;
+      opacity: 0; pointer-events: none; transition: opacity 0.3s;
+      backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+    }
+    .modal-overlay.active { opacity: 1; pointer-events: auto; }
+    .modal-box {
+      background: #fff; border-radius: var(--radius-lg); padding: 28px 24px 24px;
+      width: 85%; max-width: 320px; text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+      transform: scale(0.8); transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .modal-overlay.active .modal-box { transform: scale(1); }
+    .modal-box .modal-icon { font-size: 56px; margin-bottom: 12px; }
+    .modal-box .modal-title { font-size: var(--font-xl); font-weight: 800; color: var(--color-text); margin-bottom: 8px; }
+    .modal-box .modal-body { font-size: var(--font-md); color: var(--color-text-light); margin-bottom: 20px; line-height: 1.6; }
+    .modal-box .modal-body .highlight { color: var(--color-primary); font-weight: 700; font-size: var(--font-lg); }
+
+    /* --- 飘字动画 --- */
+    .float-text {
+      position: absolute; font-weight: 800; font-size: 22px;
+      pointer-events: none; z-index: 50; animation: floatUp 0.7s ease-out forwards;
+    }
+    .float-text.positive { color: var(--color-success); }
+    .float-text.negative { color: var(--color-danger); }
+    .float-text.rare { color: var(--color-primary); font-size: 26px; }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-50px) scale(1.3); }
+    }
+
+    /* ==================== 游戏标题 / 分数 ==================== */
+    .game-title { text-align: center; font-size: var(--font-title); font-weight: 800; color: var(--color-text); margin-bottom: 10px; letter-spacing: 1px; }
+    .score-row { display: flex; justify-content: space-around; align-items: center; margin-bottom: 10px; }
+    .score-item { text-align: center; flex: 1; }
+    .score-label { display: block; font-size: var(--font-xs); color: var(--color-text-light); margin-bottom: 2px; }
+    .score-value { display: block; font-size: var(--font-xl); font-weight: 800; color: var(--color-text); transition: transform 0.15s; }
+    .score-pop { animation: scoreBounce 0.3s ease-out; }
+    @keyframes scoreBounce {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.3); color: var(--color-primary); }
+      100% { transform: scale(1); }
+    }
+    .timer-box .score-value { color: var(--color-text); transition: color 0.3s; }
+    .timer-box .score-value.timer-danger { color: var(--color-danger); animation: timerBlink 0.5s ease-in-out infinite; }
+    @keyframes timerBlink {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(1.1); }
+    }
+
+    /* --- 任务进度条 --- */
+    .task-bar { display: flex; align-items: center; gap: 6px; font-size: var(--font-sm); }
+    .task-icon { font-size: 18px; }
+    .task-label { color: var(--color-text-light); white-space: nowrap; font-size: var(--font-xs); }
+    .task-progress { flex: 1; height: 8px; background: #FFE8D6; border-radius: 4px; overflow: hidden; }
+    .task-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #FF6B9D, #FF8E53); border-radius: 4px; transition: width 0.3s ease-out; }
+    .task-text { font-weight: 700; color: var(--color-primary); font-size: var(--font-sm); min-width: 28px; text-align: right; }
+
+    /* ==================== 洞口网格 ==================== */
+    .hole-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+      gap: 8px 16px; width: 100%; max-width: 340px; aspect-ratio: 0.85; padding: 8px;
+    }
+    .hole {
+      position: relative; display: flex; flex-direction: column;
+      align-items: center; justify-content: flex-end; cursor: pointer;
+      padding: 8px; margin: -8px;
+    }
+    /* 洞口底图（颜色由 theme 中的 CSS 变量控制） */
+    .hole-bg {
+      width: 80%; aspect-ratio: 2.2;
+      background: radial-gradient(ellipse, var(--hole-color1, #5D4037) 0%, var(--hole-color2, #3E2723) 70%, transparent 100%);
+      border-radius: 50%;
+      box-shadow: 0 6px 12px rgba(0,0,0,0.3), inset 0 4px 8px rgba(0,0,0,0.5);
+      position: relative; z-index: 2; margin-top: -10px;
+      overflow: hidden;
+    }
+    .hole-bg::after {
+      content: ''; position: absolute; bottom: -4px; left: -10%; width: 120%; height: 12px;
+      background: radial-gradient(ellipse, var(--grass-color, #81C784) 0%, rgba(0,0,0,0.2) 60%, transparent 100%);
+      border-radius: 50%;
+    }
+    /* 洞口图片模式：隐藏 CSS 绘制的渐变，显示自定义图片 */
+    .hole-bg.has-image {
+      background: transparent;
+      box-shadow: none;
+      border-radius: 0;
+      overflow: visible;
+    }
+    .hole-bg.has-image::after { display: none; }
+    .hole-bg-img {
+      display: block;
+      width: 100%; height: auto;
+      pointer-events: none;
+      -webkit-user-drag: none;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3));
+    }
+
+    /* --- 蛋仔 --- */
+    .mole {
+      position: absolute; bottom: 8px; width: 64px; height: 64px;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 38px; z-index: 3;
+      transform: translateY(80px) scale(0.3); opacity: 0;
+      transition: transform 0.18s ease-out, opacity 0.15s;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.15); border: 3px solid; pointer-events: auto;
+    }
+    .mole.active { transform: translateY(0) scale(1); opacity: 1; }
+    .mole.leaving { transform: translateY(80px) scale(0.3); opacity: 0; transition: transform 0.15s ease-in, opacity 0.12s; }
+    .mole.hit { transform: translateY(0) scale(1.25); transition: transform 0.1s ease-out; }
+    .mole.hit.leaving { transform: translateY(30px) scale(0); opacity: 0; transition: transform 0.25s ease-in, opacity 0.2s; }
+
+    .mole.type-normal { background: radial-gradient(circle at 35% 35%, #FFFDE7, #FFF9C4); border-color: #FFD54F; }
+    .mole.type-rare {
+      background: radial-gradient(circle at 35% 35%, #FCE4EC, #F8BBD0);
+      border-color: #FF6B9D; animation: rareGlow 0.8s ease-in-out infinite;
+    }
+    @keyframes rareGlow {
+      0%, 100% { box-shadow: 0 6px 16px rgba(0,0,0,0.15), 0 0 12px rgba(255,107,157,0.4); }
+      50% { box-shadow: 0 6px 16px rgba(0,0,0,0.15), 0 0 24px rgba(255,107,157,0.7); }
+    }
+    .mole.type-black { background: radial-gradient(circle at 35% 35%, #546E7A, #37474F); border-color: #263238; }
+
+    /* 蛋仔图片模式（放在类型样式之后，确保高优先级覆盖） */
+    .mole.has-image {
+      width: 66px; height: 66px;
+      border-radius: 0 !important;
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      bottom: -10px;
+      transform: translateY(90px) scale(0.3);
+    }
+    .mole.has-image.active { transform: translateY(-30px) scale(1); }
+    .mole.has-image.leaving { transform: translateY(90px) scale(0.3); }
+    .mole.has-image.hit { transform: translateY(-30px) scale(1.15); }
+    .mole.has-image.hit.leaving { transform: translateY(30px) scale(0); }
+    .mole-img {
+      width: 100%; height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      -webkit-user-drag: none;
+    }
+
+    /* 洞口抖动 */
+    .hole.shake { animation: holeShake 0.35s ease-out; }
+    @keyframes holeShake {
+      0%, 100% { transform: translateX(0); }
+      10% { transform: translateX(-6px); } 30% { transform: translateX(6px); }
+      50% { transform: translateX(-4px); } 70% { transform: translateX(4px); }
+      90% { transform: translateX(-2px); }
+    }
+
+    /* 草地纹理 */
+    .game-area {
+      background:
+        radial-gradient(ellipse at 20% 80%, #A5D6A7 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 70%, #C8E6C9 0%, transparent 40%),
+        linear-gradient(180deg, #E8F5E9 0%, #C8E6C9 40%, #A5D6A7 100%);
+    }
+
+    /* 徽章弹窗 */
+    .badge-box .modal-icon { animation: badgeBounce 0.6s ease-out; }
+    @keyframes badgeBounce {
+      0% { transform: scale(0) rotate(-10deg); }
+      50% { transform: scale(1.2) rotate(5deg); }
+      70% { transform: scale(0.9) rotate(-2deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    .game-footer { background: linear-gradient(0deg, rgba(255,255,255,0.9) 0%, transparent 100%); }
+    #btn-start { font-size: 20px; padding: 16px 56px; }
+    #btn-start:disabled { opacity: 0.5; pointer-events: none; animation: none; }
+
+    @media (max-width: 360px) {
+      .mole { width: 52px; height: 52px; font-size: 30px; }
+      .hole-grid { gap: 4px 10px; }
+    }
+    @media (min-width: 400px) {
+      .mole { width: 72px; height: 72px; font-size: 42px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 横屏提示 -->
+  <div class="rotate-hint">
+    <span class="rotate-icon">📱</span>
+    <span>请竖屏使用</span>
+  </div>
+
+  <!-- 游戏容器 (9:16) -->
+  <div class="game-container" id="game-container">
+
+    <!-- 顶部信息栏 -->
+    <div class="game-header">
+      <h1 class="game-title">🎯 抓捕捣蛋蛋仔</h1>
+      <div class="score-row">
+        <div class="score-item">
+          <span class="score-label">得分</span>
+          <span class="score-value" id="score-display">0</span>
+        </div>
+        <div class="score-item">
+          <span class="score-label">最高分</span>
+          <span class="score-value" id="highscore-display">0</span>
+        </div>
+        <div class="score-item timer-box">
+          <span class="score-label">时间</span>
+          <span class="score-value" id="timer-display">60s</span>
+        </div>
+      </div>
+      <!-- 任务进度 -->
+      <div class="task-bar">
+        <span class="task-icon">👑</span>
+        <span class="task-label">稀有蛋仔</span>
+        <div class="task-progress">
+          <div class="task-fill" id="task-fill" style="width:0%"></div>
+        </div>
+        <span class="task-text" id="task-text">0/5</span>
+      </div>
+    </div>
+
+    <!-- 游戏区域：3×3 洞口网格 -->
+    <div class="game-area" id="game-area">
+      <div class="hole-grid"></div>
+    </div>
+
+    <!-- 底部操作区 -->
+    <div class="game-footer">
+      <button class="btn btn-primary" id="btn-start">开始游戏</button>
+    </div>
+
+    <!-- 结算弹窗 -->
+    <div class="modal-overlay" id="result-modal"></div>
+
+    <!-- 徽章弹窗 -->
+    <div class="modal-overlay" id="badge-modal"></div>
+  </div>
+
+  <script>
+    // ============================================================
+    // 全部 JavaScript 内联（StorageManager + AudioManager + GameCore + UI + 游戏逻辑）
+    // ============================================================
+
+    // ---- StorageManager ----
+    var StorageManager = {
+      _prefix: 'egg_game_',
+      _key: function(name) { return this._prefix + name; },
+      getHighScore: function(gameId) {
+        var val = localStorage.getItem(this._key('high_' + gameId));
+        return val ? parseInt(val, 10) : 0;
+      },
+      setHighScore: function(gameId, score) {
+        var current = this.getHighScore(gameId);
+        if (score > current) {
+          localStorage.setItem(this._key('high_' + gameId), String(score));
+          return true;
+        }
+        return false;
+      },
+      getBadge: function(badgeId) {
+        return localStorage.getItem(this._key('badge_' + badgeId)) === '1';
+      },
+      setBadge: function(badgeId) {
+        localStorage.setItem(this._key('badge_' + badgeId), '1');
+      }
+    };
+
+    // ---- AudioManager ----
+    var AudioManager = {
+      _ctx: null,
+      _unlocked: false,
+      _getCtx: function() {
+        if (!this._ctx) {
+          this._ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        return this._ctx;
+      },
+      unlock: function() {
+        if (this._unlocked) return;
+        var ctx = this._getCtx();
+        if (ctx.state === 'suspended') { ctx.resume(); }
+        var buf = ctx.createBuffer(1, 1, 22050);
+        var src = ctx.createBufferSource();
+        src.buffer = buf; src.connect(ctx.destination); src.start(0);
+        this._unlocked = true;
+      },
+      _playTone: function(freq, duration, type, volume) {
+        if (!this._unlocked) return;
+        var ctx = this._getCtx();
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(volume || 0.3, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(ctx.currentTime); osc.stop(ctx.currentTime + duration);
+      },
+      playHitNormal: function() { this._playTone(880, 0.1, 'sine', 0.25); },
+      playHitRare: function() {
+        var ctx = this._getCtx();
+        if (!this._unlocked) return;
+        var now = ctx.currentTime;
+        [660, 830, 1100].forEach(function(freq, i) {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = 'sine'; osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.25, now + i * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.12);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now + i * 0.08); osc.stop(now + i * 0.08 + 0.12);
+        });
+      },
+      playHitBlack: function() { this._playTone(150, 0.25, 'sawtooth', 0.2); },
+      playTick: function() { this._playTone(1000, 0.05, 'square', 0.15); },
+      playGameOver: function() {
+        var ctx = this._getCtx();
+        if (!this._unlocked) return;
+        var now = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.linearRampToValueAtTime(220, now + 0.5);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.6);
+      },
+      playBadgeGet: function() {
+        var ctx = this._getCtx();
+        if (!this._unlocked) return;
+        var now = ctx.currentTime;
+        [523, 659, 784, 1047].forEach(function(freq, i) {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = 'sine'; osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.25, now + i * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.2);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now + i * 0.12); osc.stop(now + i * 0.12 + 0.2);
+        });
+      }
+    };
+
+    // ---- GameCore ----
+    function GameCore(config, callbacks) {
+      this._config = config;
+      this._cb = callbacks || {};
+      this._state = 'idle';
+      this._score = 0;
+      this._highScore = 0;
+      this._remaining = config.duration || 60;
+      this._taskProgress = 0;
+      this._timerId = null;
+      this._highScore = StorageManager.getHighScore(config.gameId);
+    }
+
+    GameCore.prototype.getState = function() { return this._state; };
+    GameCore.prototype.getScore = function() { return this._score; };
+    GameCore.prototype.getHighScore = function() { return this._highScore; };
+    GameCore.prototype.getRemaining = function() { return this._remaining; };
+    GameCore.prototype.getTaskProgress = function() { return this._taskProgress; };
+    GameCore.prototype.getTaskTarget = function() {
+      var t = this._config.task;
+      return t ? (t.target || t.rareHitTarget || 0) : 0;
+    };
+
+    GameCore.prototype.start = function() {
+      if (this._state === 'playing') return;
+      this._score = 0;
+      this._remaining = this._config.duration;
+      this._taskProgress = 0;
+      this._setState('playing');
+      this._startTimer();
+      this._emit('onTick', this._remaining, this._config.duration);
+      this._emit('onScoreChange', this._score, 0);
+      this._emit('onTaskProgress', this._taskProgress, this.getTaskTarget());
+    };
+
+    GameCore.prototype.end = function() {
+      if (this._state !== 'playing') return;
+      this._stopTimer();
+      var isNewHigh = StorageManager.setHighScore(this._config.gameId, this._score);
+      if (isNewHigh) { this._highScore = this._score; }
+      var taskCompleted = this._taskProgress >= this.getTaskTarget();
+      this._setState('ended');
+      this._emit('onGameEnd', {
+        score: this._score, highScore: this._highScore, isNewHigh: isNewHigh,
+        taskCompleted: taskCompleted, taskProgress: this._taskProgress,
+        taskTarget: this.getTaskTarget(), duration: this._config.duration
+      });
+    };
+
+    GameCore.prototype.reset = function() {
+      this._stopTimer();
+      this._score = 0;
+      this._remaining = this._config.duration;
+      this._taskProgress = 0;
+      this._highScore = StorageManager.getHighScore(this._config.gameId);
+      this._setState('idle');
+      this._emit('onScoreChange', 0, 0);
+      this._emit('onTaskProgress', 0, this.getTaskTarget());
+    };
+
+    GameCore.prototype.addScore = function(delta) {
+      if (this._state !== 'playing') return;
+      this._score = Math.max(0, this._score + delta);
+      this._emit('onScoreChange', this._score, delta);
+    };
+
+    GameCore.prototype.addTaskProgress = function(n) {
+      if (this._state !== 'playing') return;
+      this._taskProgress = Math.min(this.getTaskTarget(), this._taskProgress + (n || 1));
+      this._emit('onTaskProgress', this._taskProgress, this.getTaskTarget());
+    };
+
+    GameCore.prototype.getElapsed = function() {
+      return this._config.duration - this._remaining;
+    };
+
+    GameCore.prototype.getProgress = function() {
+      return this.getElapsed() / this._config.duration;
+    };
+
+    GameCore.prototype._setState = function(newState) {
+      var old = this._state;
+      this._state = newState;
+      this._emit('onStateChange', newState, old);
+    };
+
+    GameCore.prototype._startTimer = function() {
+      this._stopTimer();
+      var self = this;
+      this._timerId = setInterval(function() {
+        self._remaining--;
+        self._emit('onTick', self._remaining, self._config.duration);
+        if (self._remaining <= 0) { self.end(); }
+      }, 1000);
+    };
+
+    GameCore.prototype._stopTimer = function() {
+      if (this._timerId) { clearInterval(this._timerId); this._timerId = null; }
+    };
+
+    GameCore.prototype._emit = function(name) {
+      var args = Array.prototype.slice.call(arguments, 1);
+      if (this._cb[name]) { this._cb[name].apply(null, args); }
+    };
+
+    // ---- UI Components ----
+    var UI = {
+      showResultModal: function(result, onRestart, onClose) {
+        var overlay = document.getElementById('result-modal');
+        if (!overlay) return;
+        var taskText = result.taskCompleted
+          ? '<p style="color:#4ECDC4;font-weight:700;">任务完成！获得打卡徽章 ✨</p>'
+          : '<p>任务进度: ' + result.taskProgress + '/' + result.taskTarget + '</p>';
+        var closeBtn = onClose ? '<button class="btn btn-secondary" id="btn-close" style="margin-top:8px;">关闭</button>' : '';
+        overlay.innerHTML =
+          '<div class="modal-box">' +
+          '<div class="modal-icon">' + (result.taskCompleted ? '🏆' : '⏰') + '</div>' +
+          '<div class="modal-title">' + (result.taskCompleted ? '太厉害了！' : '游戏结束') + '</div>' +
+          '<div class="modal-body">' +
+          '<p>最终得分: <span class="highlight">' + result.score + '</span></p>' +
+          '<p>最高分: <span style="color:#FF6B9D;font-weight:700;">' + result.highScore + '</span>' +
+          (result.isNewHigh ? ' 🆕 新纪录！' : '') + '</p>' +
+          taskText + '</div>' +
+          '<button class="btn btn-primary" id="btn-restart">再来一局</button>' +
+          closeBtn + '</div>';
+        overlay.classList.add('active');
+        overlay.querySelector('#btn-restart').addEventListener('click', function() {
+          overlay.classList.remove('active');
+          if (onRestart) onRestart();
+        });
+        if (onClose) {
+          overlay.querySelector('#btn-close').addEventListener('click', function() {
+            overlay.classList.remove('active');
+            onClose();
+          });
+        }
+      },
+
+      showBadgeModal: function(badgeName, onClaim) {
+        var overlay = document.getElementById('badge-modal');
+        if (!overlay) return;
+        overlay.innerHTML =
+          '<div class="modal-box badge-box">' +
+          '<div class="modal-icon" style="animation:badgeBounce 0.6s ease-out;">🎖️</div>' +
+          '<div class="modal-title">恭喜获得徽章！</div>' +
+          '<div class="modal-body">' +
+          '<p style="font-size:18px;font-weight:700;color:#FF6B9D;">' + badgeName + '</p>' +
+          '<p style="font-size:13px;color:#8B7355;margin-top:4px;">已记录到你的成就收藏</p>' +
+          '</div>' +
+          '<button class="btn btn-primary" id="btn-claim">领取徽章</button>' +
+          '</div>';
+        overlay.classList.add('active');
+        overlay.querySelector('#btn-claim').addEventListener('click', function() {
+          overlay.classList.remove('active');
+          if (onClaim) onClaim();
+        });
+      },
+
+      updateScore: function(score) {
+        var el = document.getElementById('score-display');
+        if (!el) return;
+        el.textContent = score;
+        el.classList.remove('score-pop');
+        void el.offsetWidth;
+        el.classList.add('score-pop');
+      },
+
+      updateHighScore: function(score) {
+        var el = document.getElementById('highscore-display');
+        if (el) el.textContent = score;
+      },
+
+      updateTimer: function(remaining) {
+        var el = document.getElementById('timer-display');
+        if (!el) return;
+        el.textContent = remaining + 's';
+        if (remaining <= 10) { el.classList.add('timer-danger'); }
+        else { el.classList.remove('timer-danger'); }
+      },
+
+      updateTaskProgress: function(current, target) {
+        var textEl = document.getElementById('task-text');
+        var barEl = document.getElementById('task-fill');
+        if (textEl) {
+          textEl.textContent = current + '/' + target;
+          if (current >= target) { textEl.style.color = '#4ECDC4'; textEl.style.fontWeight = '800'; }
+        }
+        if (barEl) {
+          var pct = Math.min(100, (current / target) * 100);
+          barEl.style.width = pct + '%';
+          if (current >= target) { barEl.style.background = 'linear-gradient(90deg, #4ECDC4, #44B09E)'; }
+        }
+      },
+
+      showFloatText: function(container, x, y, text, type) {
+        var el = document.createElement('span');
+        el.className = 'float-text ' + (type || 'positive');
+        el.textContent = text;
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        container.appendChild(el);
+        el.addEventListener('animationend', function() { el.remove(); });
+      }
+    };
+
+    // ---- 游戏配置（自定义视觉只需改这里） ----
+    var GAME_CONFIG = {
+      gameId: 'whack_mole',
+      gameTitle: '抓捕捣蛋蛋仔',
+      gameSubtitle: '点击抓住冒出来的蛋仔！',
+      duration: 60,
+
+      // ===== 主题视觉（背景/配色） =====
+      theme: {
+        // 页面外层背景色
+        pageBg: '#2C1810',
+        // 游戏容器背景
+        containerBg: 'linear-gradient(180deg, #FFF5E6 0%, #FFE8D6 30%, #FFD4C0 100%)',
+        // ★ 蛋仔岛背景
+        gameAreaBg: 'url(assets/蛋仔岛背景.png) center/cover no-repeat',
+        // 洞口颜色（图片模式下作为备选）
+        holeColor1: '#5D4037',
+        holeColor2: '#3E2723',
+        // 草地装饰色
+        grassColor: '#81C784',
+        // ★ 自定义洞口图片
+        holeImage: 'assets/蛋仔洞口.png'
+      },
+
+      // ===== 蛋仔类型（替换形象只需改 image 字段） =====
+      moleTypes: {
+        normal: {
+          id: 'normal',
+          name: '普通蛋仔',
+          score: 10,
+          probability: 0.55,
+          // ★ 自定义立绘
+          image: 'assets/普通蛋仔立绘.png',
+          emoji: '🥚',
+          bgColor: '#FFF8E1',
+          borderColor: '#FFD54F'
+        },
+        rare: {
+          id: 'rare',
+          name: '稀有皮肤蛋仔',
+          score: 30,
+          probability: 0.20,
+          // ★ 自定义立绘
+          image: 'assets/稀有蛋仔立绘.png',
+          emoji: '👑',
+          bgColor: '#FCE4EC',
+          borderColor: '#FF6B9D'
+        },
+        black: {
+          id: 'black',
+          name: '捣蛋小黑蛋',
+          score: -15,
+          probability: 0.25,
+          // ★ 自定义立绘
+          image: 'assets/小黑蛋立绘.png',
+          emoji: '😈',
+          bgColor: '#ECEFF1',
+          borderColor: '#546E7A'
+        }
+      },
+
+      spawn: {
+        initialInterval: 1200,
+        finalInterval: 500,
+        initialVisibleTime: 1000,
+        finalVisibleTime: 500,
+        maxActiveMoles: 3
+      },
+      task: {
+        rareHitTarget: 5,
+        description: '60秒内击中 5 次稀有皮肤蛋仔'
+      }
+    };
+
+    // ---- 游戏逻辑 ----
+    (function() {
+      'use strict';
+
+      var game;
+      var spawnTimer = null;
+      var badgeTimer = null;
+      var holeStates = [];
+
+      function init() {
+        applyTheme();
+        buildHoleGrid();
+        bindEvents();
+        updateHighScoreDisplay();
+        game = new GameCore(
+          { gameId: GAME_CONFIG.gameId, duration: GAME_CONFIG.duration, task: GAME_CONFIG.task },
+          { onTick: handleTick, onScoreChange: handleScoreChange, onTaskProgress: handleTaskProgress, onGameEnd: handleGameEnd, onStateChange: handleStateChange }
+        );
+      }
+
+      /** 应用主题配色/背景 */
+      function applyTheme() {
+        var t = GAME_CONFIG.theme || {};
+        // 页面背景
+        if (t.pageBg) { document.body.style.background = t.pageBg; }
+        // 游戏容器
+        var container = document.getElementById('game-container');
+        if (container && t.containerBg) { container.style.background = t.containerBg; }
+        // 游戏区域（蛋仔岛背景图在这里设置）
+        var area = document.getElementById('game-area');
+        if (area && t.gameAreaBg) {
+          area.style.background = t.gameAreaBg;
+          area.style.backgroundSize = area.style.backgroundSize || 'cover';
+          area.style.backgroundPosition = area.style.backgroundPosition || 'center';
+        }
+        // 洞口颜色通过 CSS 变量（由 buildHoleGrid 中的 style 标签处理）
+        document.documentElement.style.setProperty('--hole-color1', t.holeColor1 || '#5D4037');
+        document.documentElement.style.setProperty('--hole-color2', t.holeColor2 || '#3E2723');
+        document.documentElement.style.setProperty('--grass-color', t.grassColor || '#81C784');
+      }
+
+      function buildHoleGrid() {
+        var grid = document.querySelector('.hole-grid');
+        grid.innerHTML = '';
+        holeStates = [];
+        var holeImgPath = (GAME_CONFIG.theme && GAME_CONFIG.theme.holeImage) || '';
+        for (var i = 0; i < 9; i++) {
+          var hole = document.createElement('div');
+          hole.className = 'hole';
+          hole.dataset.id = i;
+          var mole = document.createElement('div');
+          mole.className = 'mole';
+          var holeBg = document.createElement('div');
+          holeBg.className = 'hole-bg';
+          if (holeImgPath) {
+            holeBg.classList.add('has-image');
+            var img = document.createElement('img');
+            img.src = holeImgPath;
+            img.alt = '洞口';
+            img.className = 'hole-bg-img';
+            img.draggable = false;
+            holeBg.appendChild(img);
+          }
+          hole.appendChild(mole);
+          hole.appendChild(holeBg);
+          grid.appendChild(hole);
+          holeStates.push({ id: i, element: hole, moleEl: mole, type: null, hideTimer: null });
+        }
+      }
+
+      function bindEvents() {
+        document.getElementById('btn-start').addEventListener('click', onStartClick);
+        document.querySelector('.hole-grid').addEventListener('click', function(e) {
+          var hole = e.target.closest('.hole');
+          if (!hole) return;
+          handleWhack(parseInt(hole.dataset.id));
+        });
+        var gameArea = document.getElementById('game-area');
+        gameArea.addEventListener('touchmove', function(e) { e.preventDefault(); }, { passive: false });
+        gameArea.addEventListener('gesturestart', function(e) { e.preventDefault(); });
+        gameArea.addEventListener('gesturechange', function(e) { e.preventDefault(); });
+        document.addEventListener('dblclick', function(e) {
+          if (e.target.closest('.game-container')) { e.preventDefault(); }
+        });
+      }
+
+      function onStartClick() {
+        AudioManager.unlock();
+        if (game.getState() === 'ended') { game.reset(); }
+        if (game.getState() === 'idle') { startGame(); }
+      }
+
+      function startGame() {
+        clearBadgeTimer();
+        hideAllModals();
+        document.getElementById('btn-start').disabled = true;
+        document.getElementById('btn-start').textContent = '游戏中...';
+        holeStates.forEach(function(h) { clearHole(h); });
+        game.start();
+        startSpawning();
+      }
+
+      function resetGame() {
+        stopSpawning();
+        clearBadgeTimer();
+        hideAllModals();
+        game.reset();
+        holeStates.forEach(function(h) { clearHole(h); });
+        UI.updateScore(0);
+        UI.updateTimer(GAME_CONFIG.duration);
+        UI.updateTaskProgress(0, GAME_CONFIG.task.rareHitTarget);
+        document.getElementById('btn-start').disabled = false;
+        document.getElementById('btn-start').textContent = '开始游戏';
+        updateHighScoreDisplay();
+      }
+
+      function clearBadgeTimer() {
+        if (badgeTimer) { clearTimeout(badgeTimer); badgeTimer = null; }
+      }
+
+      function hideAllModals() {
+        var r = document.getElementById('result-modal');
+        var b = document.getElementById('badge-modal');
+        if (r) r.classList.remove('active');
+        if (b) b.classList.remove('active');
+      }
+
+      function startSpawning() {
+        stopSpawning();
+        scheduleSpawn();
+      }
+
+      function stopSpawning() {
+        if (spawnTimer) { clearTimeout(spawnTimer); spawnTimer = null; }
+      }
+
+      function scheduleSpawn() {
+        if (game.getState() !== 'playing') return;
+        var interval = getCurrentSpawnInterval();
+        spawnTimer = setTimeout(function() {
+          spawnMole();
+          scheduleSpawn();
+        }, interval);
+      }
+
+      function spawnMole() {
+        if (game.getState() !== 'playing') return;
+        var activeCount = holeStates.filter(function(h) { return h.type !== null; }).length;
+        if (activeCount >= GAME_CONFIG.spawn.maxActiveMoles) return;
+        var emptyHoles = holeStates.filter(function(h) { return h.type === null; });
+        if (emptyHoles.length === 0) return;
+        var hole = emptyHoles[Math.floor(Math.random() * emptyHoles.length)];
+        var type = randomMoleType();
+        showMole(hole, type);
+        var visibleTime = getCurrentVisibleTime();
+        hole.hideTimer = setTimeout(function() {
+          hideMole(hole, false);
+        }, visibleTime);
+      }
+
+      function showMole(hole, type) {
+        var cfg = GAME_CONFIG.moleTypes[type];
+        hole.type = type;
+        hole.moleEl.className = 'mole type-' + type;
+        // 有图片用图片，无图片用 emoji
+        hole.moleEl.innerHTML = '';
+        if (cfg.image) {
+          hole.moleEl.classList.add('has-image');
+          var img = document.createElement('img');
+          img.src = cfg.image;
+          img.alt = cfg.name;
+          img.className = 'mole-img';
+          img.draggable = false;
+          hole.moleEl.appendChild(img);
+        } else {
+          hole.moleEl.classList.remove('has-image');
+          hole.moleEl.textContent = cfg.emoji;
+        }
+        void hole.moleEl.offsetWidth;
+        hole.moleEl.classList.add('active');
+      }
+
+      function hideMole(hole, wasHit) {
+        if (hole.type === null) return;
+        if (hole.hideTimer) { clearTimeout(hole.hideTimer); hole.hideTimer = null; }
+        var el = hole.moleEl;
+        var cleanup = function() {
+          if (hole.type !== null) {
+            el.classList.remove('hit', 'leaving', 'has-image');
+            el.className = 'mole'; el.innerHTML = ''; hole.type = null;
+          }
+        };
+        if (wasHit) {
+          el.classList.add('hit');
+          el.classList.remove('active');
+          setTimeout(function() { el.classList.add('leaving'); }, 100);
+          el.addEventListener('transitionend', function onEnd() {
+            el.removeEventListener('transitionend', onEnd);
+            cleanup();
+          });
+          setTimeout(cleanup, 500);
+        } else {
+          el.classList.add('leaving');
+          el.classList.remove('active');
+          el.addEventListener('transitionend', function onEnd() {
+            el.removeEventListener('transitionend', onEnd);
+            cleanup();
+          });
+          setTimeout(cleanup, 350);
+        }
+      }
+
+      function clearHole(hole) {
+        if (hole.hideTimer) { clearTimeout(hole.hideTimer); hole.hideTimer = null; }
+        hole.type = null;
+        hole.moleEl.className = 'mole';
+        hole.moleEl.classList.remove('has-image');
+        hole.moleEl.innerHTML = '';
+        hole.element.classList.remove('shake');
+      }
+
+      function handleWhack(holeId) {
+        if (game.getState() !== 'playing') return;
+        var hole = holeStates[holeId];
+        if (!hole || hole.type === null) return;
+        var type = hole.type;
+        var cfg = GAME_CONFIG.moleTypes[type];
+        game.addScore(cfg.score);
+        if (type === 'rare') { game.addTaskProgress(1); }
+        if (type === 'normal') AudioManager.playHitNormal();
+        else if (type === 'rare') AudioManager.playHitRare();
+        else if (type === 'black') AudioManager.playHitBlack();
+        var container = document.getElementById('game-area');
+        var rect = hole.element.getBoundingClientRect();
+        var containerRect = container.getBoundingClientRect();
+        var x = rect.left - containerRect.left + rect.width / 2 - 20;
+        var y = rect.top - containerRect.top;
+        var prefix = cfg.score > 0 ? '+' : '';
+        var floatType = type === 'rare' ? 'rare' : (cfg.score > 0 ? 'positive' : 'negative');
+        UI.showFloatText(container, x, y, prefix + cfg.score, floatType);
+        if (type === 'black') {
+          hole.element.classList.add('shake');
+          hole.element.addEventListener('animationend', function() {
+            hole.element.classList.remove('shake');
+          }, { once: true });
+        }
+        hideMole(hole, true);
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * Math.min(1, Math.max(0, t));
+      }
+
+      function getCurrentSpawnInterval() {
+        return lerp(GAME_CONFIG.spawn.initialInterval, GAME_CONFIG.spawn.finalInterval, game.getProgress());
+      }
+
+      function getCurrentVisibleTime() {
+        return lerp(GAME_CONFIG.spawn.initialVisibleTime, GAME_CONFIG.spawn.finalVisibleTime, game.getProgress());
+      }
+
+      function randomMoleType() {
+        var rand = Math.random();
+        var cumulative = 0;
+        var types = GAME_CONFIG.moleTypes;
+        var keys = Object.keys(types);
+        for (var i = 0; i < keys.length; i++) {
+          cumulative += types[keys[i]].probability;
+          if (rand < cumulative) return keys[i];
+        }
+        return 'normal';
+      }
+
+      function handleTick(remaining) {
+        UI.updateTimer(remaining);
+        if (remaining <= 5 && remaining > 0) { AudioManager.playTick(); }
+      }
+
+      function handleScoreChange(score) {
+        UI.updateScore(score);
+      }
+
+      function handleTaskProgress(current, target) {
+        UI.updateTaskProgress(current, target);
+      }
+
+      function handleGameEnd(result) {
+        stopSpawning();
+        holeStates.forEach(function(h) { clearHole(h); });
+        if (result.taskCompleted) { AudioManager.playBadgeGet(); }
+        else { AudioManager.playGameOver(); }
+        UI.showResultModal(result,
+          function() {
+            game.reset();
+            updateHighScoreDisplay();
+            startGame();
+          },
+          function() {
+            resetGame();
+          }
+        );
+        if (result.taskCompleted) {
+          badgeTimer = setTimeout(function() {
+            badgeTimer = null;
+            UI.showBadgeModal('抓捕达人', function() {
+              StorageManager.setBadge(GAME_CONFIG.gameId + '_task');
+              updateHighScoreDisplay();
+            });
+          }, 800);
+        }
+        document.getElementById('btn-start').disabled = false;
+        document.getElementById('btn-start').textContent = '再来一局';
+      }
+
+      function handleStateChange(newState) {
+        // 调试：console.log('[GameCore] →', newState);
+      }
+
+      function updateHighScoreDisplay() {
+        UI.updateHighScore(StorageManager.getHighScore(GAME_CONFIG.gameId));
+      }
+
+      document.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
